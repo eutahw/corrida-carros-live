@@ -636,8 +636,13 @@ $('start-btn').onclick = () => {
 };
 // painel escondido: segurar canto superior esquerdo
 let holdTimer = null;
+function toggleTestPanel() {
+  const panel = $('test-panel');
+  if (panel.classList.contains('hidden')) { fillConfig(); panel.classList.remove('hidden'); markPadSelection(); }
+  else panel.classList.add('hidden');
+}
 $('hold-zone').addEventListener('pointerdown', () => {
-  holdTimer = setTimeout(() => { fillConfig(); $('test-panel').classList.toggle('hidden'); }, 900);
+  holdTimer = setTimeout(toggleTestPanel, 900);
 });
 ['pointerup', 'pointerleave'].forEach((ev) => $('hold-zone').addEventListener(ev, () => clearTimeout(holdTimer)));
 $('test-close').onclick = () => $('test-panel').classList.add('hidden');
@@ -649,9 +654,11 @@ function fillConfig() {
     '<label>' + g.icon + ' ' + g.label + ' <input type="number" min="0" max="9999" id="cfg-pts-' + k + '" value="' + g.points + '"></label>').join('');
   $('test-grid').innerHTML = Object.entries(GIFTS).map(([k, g]) =>
     '<button data-gift="' + k + '">' + g.icon + ' ' + g.label + ' (+' + g.points + ')</button>').join('');
-  document.querySelectorAll('#test-grid button').forEach((b) => {
-    b.onclick = () => sendWS({ type: 'demo', gift: b.dataset.gift, from: $('test-name').value || 'Teste' });
+  document.querySelectorAll('#test-grid button').forEach((b, i) => {
+    b.onclick = () => { padSel = i; markPadSelection();
+      sendWS({ type: 'demo', gift: b.dataset.gift, from: $('test-name').value || 'Teste' }); };
   });
+  markPadSelection();
 }
 $('cfg-save').onclick = () => {
   cfg.collectSec = Math.max(10, +$('cfg-collect').value || 60);
@@ -669,10 +676,71 @@ $('test-players').onclick = () => {
 };
 $('test-skip').onclick = () => { state.phaseT = Math.min(state.phaseT, 0.05); };
 
+// ------------------------------------------------------------- controle
+// Controle Bluetooth estilo PlayStation (sem guia na tela):
+// quadrado rosa abre/fecha o painel de teste; com o painel aberto,
+// D-pad/analógico navega nos presentes, X azul manda o selecionado e
+// círculo vermelho fecha. Fora do painel, X larga/pula a fase e
+// Start abre o painel.
+let padSel = 0;
+function padButtons() { return [...document.querySelectorAll('#test-grid button')]; }
+function markPadSelection() {
+  const btns = padButtons();
+  if (!btns.length) return;
+  padSel = Math.max(0, Math.min(btns.length - 1, padSel));
+  btns.forEach((b, i) => b.classList.toggle('pad-selected', i === padSel));
+  btns[padSel].scrollIntoView({ block: 'nearest' });
+}
+function movePadSelection(dx, dy) {
+  const btns = padButtons();
+  if (!btns.length) return;
+  const cols = 2; // grade de presentes tem 2 colunas
+  padSel = Math.max(0, Math.min(btns.length - 1, padSel + dx + dy * cols));
+  markPadSelection();
+}
+const padPrev = {};
+let padRepeatAt = 0, padRepeatDir = '';
+function pollGamepad() {
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  const pad = pads && [...pads].find(Boolean);
+  if (!pad) return;
+  const pressed = (i) => !!(pad.buttons[i] && pad.buttons[i].pressed);
+  const edge = (name, down, fn) => { if (down && !padPrev[name]) fn(); padPrev[name] = down; };
+  const panelOpen = !$('test-panel').classList.contains('hidden');
+  edge('square', pressed(2), toggleTestPanel);
+  edge('circle', pressed(1), () => { if (panelOpen) $('test-panel').classList.add('hidden'); });
+  edge('x', pressed(0), () => {
+    sfx.unlock();
+    if (panelOpen) { const b = padButtons()[padSel]; if (b) b.click(); }
+    else if (!state.started) $('start-btn').click();
+    else state.phaseT = Math.min(state.phaseT, 0.05); // pula a fase
+  });
+  edge('start', pressed(9), () => { if (!panelOpen) toggleTestPanel(); });
+  if (!panelOpen) { padRepeatDir = ''; return; }
+  // direção: D-pad ou analógico esquerdo, com repetição ao segurar
+  const ax = pad.axes[0] || 0, ay = pad.axes[1] || 0;
+  let dir = '', dx = 0, dy = 0;
+  if (pressed(14) || ax < -0.55) { dir = 'left'; dx = -1; }
+  else if (pressed(15) || ax > 0.55) { dir = 'right'; dx = 1; }
+  else if (pressed(12) || ay < -0.6) { dir = 'up'; dy = -1; }
+  else if (pressed(13) || ay > 0.6) { dir = 'down'; dy = 1; }
+  const now = performance.now();
+  if (dir && (dir !== padRepeatDir || now - padRepeatAt > 220)) {
+    movePadSelection(dx, dy);
+    padRepeatDir = dir; padRepeatAt = now;
+  } else if (!dir) padRepeatDir = '';
+}
+window.addEventListener('gamepadconnected', (e) => {
+  // só vibra pra confirmar, sem aviso na tela
+  if (e.gamepad.vibrationActuator) e.gamepad.vibrationActuator.playEffect('dual-rumble',
+    { duration: 160, strongMagnitude: 0.5, weakMagnitude: 0.5 }).catch(() => {});
+});
+
 // ------------------------------------------------------------- loop 30fps
 let last = performance.now(), acc = 0, boardT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  pollGamepad();
   acc += now - last; last = now;
   if (acc < 1000 / 30) return;
   const dt = Math.min(0.1, acc / 1000); acc = 0;
