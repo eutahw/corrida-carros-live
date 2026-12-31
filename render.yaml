@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: corrida-carros-live
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: TIKTOK_USERNAME
+        value: eutahw
+      # SIGN_API_KEY (chave gratuita Euler Stream) é configurada no painel
+      # do Render, igual aos outros jogos — nunca no código.
