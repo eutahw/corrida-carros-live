@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Corrida de Carros — jogo da live</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <header id="hud">
+    <div id="phase-box">
+      <div id="phase-title">🏁 CORRIDA DE CARROS</div>
+      <div id="phase-sub">Manda presente pra entrar na corrida!</div>
+    </div>
+    <div id="count-box"><span id="count-label">ARRECADAÇÃO</span><strong id="count">1:00</strong></div>
+  </header>
+
+  <div id="status"><span id="status-dot"></span><span id="status-text">Procurando a live...</span></div>
+  <div id="round-badge">Rodada 1</div>
+  <div id="banner" class="hidden"></div>
+
+  <section id="board">
+    <div id="board-title">🏆 CLASSIFICAÇÃO</div>
+    <div id="board-list"></div>
+    <div id="gift-values"></div>
+  </section>
+
+  <section id="start-screen" class="overlay">
+    <div class="card">
+      <div class="flags">🏁 🚗 🏎️ 🚙 🏁</div>
+      <h1>Corrida de Carros</h1>
+      <p class="subtitle">Quem manda presente entra na corrida! 🌹 Rosa = 1 ponto, 🫶 Mãos fazendo coração = 5, GG = 10. Quando a contagem zerar, os pontos viram distância — quem juntou mais, vai mais longe e vence! Rodadas automáticas, sem parar.</p>
+      <p class="anyone">Qualquer pessoa pode jogar! Coloque seu @ do TikTok pra os presentes da sua live entrarem no jogo</p>
+      <div class="account-row">
+        <input id="account" type="text" placeholder="@ da live" autocomplete="off" autocapitalize="none">
+        <button id="account-use">Usar</button>
+      </div>
+      <div class="account-row small">
+        <button id="account-main">Conta principal</button>
+        <button id="account-test">Conta de teste</button>
+        <button id="sound-toggle">Som: sim</button>
+        <button id="fullscreen">⛶ Tela cheia</button>
+      </div>
+      <button id="start-btn" class="big-btn">▶ LARGAR!</button>
+    </div>
+  </section>
+
+  <section id="podium" class="overlay hidden">
+    <div class="card">
+      <h1 id="podium-title">🏆 Vencedor!</h1>
+      <div id="podium-winner"></div>
+      <div id="podium-list"></div>
+      <p class="subtitle" id="podium-next">Nova arrecadação já já...</p>
+    </div>
+  </section>
+
+  <aside id="test-panel" class="hidden">
+    <h2>⚙️ Configuração <button id="test-close">✕</button></h2>
+    <label>Arrecadação (s) <input id="cfg-collect" type="number" min="10" max="600"></label>
+    <label>Duração da corrida (s) <input id="cfg-race" type="number" min="5" max="180"></label>
+    <label>Pódio (s) <input id="cfg-podium" type="number" min="3" max="60"></label>
+    <label>Metros por ponto <input id="cfg-dist" type="number" min="1" max="200"></label>
+    <label class="check"><input id="cfg-npc" type="checkbox"> Carro NPC/demo na pista</label>
+    <h3>Pontos por presente</h3>
+    <div id="cfg-gifts"></div>
+    <button id="cfg-save" class="big-btn small-btn">Salvar configuração</button>
+    <h3>Presentes de teste</h3>
+    <div class="account-row">
+      <input id="test-name" type="text" placeholder="nome de teste" value="Teste">
+      <button id="test-players">5 pilotos</button>
+    </div>
+    <div id="test-grid" class="test-grid"></div>
+    <button id="test-skip" class="big-btn small-btn">⏭ Pular fase</button>
+  </aside>
+  <div id="hold-zone"></div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
