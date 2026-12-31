@@ -1,0 +1,72 @@
+'use strict';
+/* Smoke test: sobe o servidor sem conectar no TikTok e confere página,
+ * /health, demo de presente, regras do jogo e que conta/sala não vazam. */
+const { spawn } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+
+const root = path.join(__dirname, '..');
+const game = fs.readFileSync(path.join(root, 'public/game.js'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
+const serverSrc = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+
+// especificação do Tahw
+assert(game.includes("rose:") && game.includes('points: 1'), 'Rosa = 1 ponto');
+assert(game.includes("heart_hands:") && game.includes('points: 5'), 'Mãos fazendo coração = 5 pontos');
+assert(game.includes("gg:") && game.includes('points: 10'), 'GG = 10 pontos');
+assert(game.includes('MAX_PILOTS = 5'), 'até 5 pilotos por rodada');
+assert(game.includes('NPC_NAMES') && game.includes('cfg.npc'), 'carro NPC/demo opcional (6º carro)');
+assert(game.includes("state.phase = 'collect'") && game.includes('ARRECADAÇÃO'), 'fase de arrecadação com contagem');
+assert(game.includes('e.target = e.points * cfg.distPerPoint'), 'pontos viram distância');
+assert(game.includes("state.phase = 'podium'") && game.includes('burstConfetti'), 'pódio com comemoração');
+assert(game.includes('waitingOf') && game.includes('guardado pra próxima rodada'),
+  'excedente/fora da arrecadação guarda pontos pra próxima rodada');
+assert(game.includes('totalPoints') && game.includes('player.wins'), 'pontos totais e vitórias acumulados');
+assert(game.includes('drawGrandstand') && game.includes('drawSign') && game.includes('drawTree'),
+  'pista detalhada: arquibancada, placas, árvores');
+assert(game.includes('avatarImgs') && game.includes('drawLabel'), 'foto+nome acima do carro');
+assert(game.includes('CAR_COLORS'), 'cor própria por participante');
+assert(game.includes('cfg-collect') && game.includes('cfg-dist') && game.includes('cfg-pts-'),
+  'painel de configuração: tempos, distância/ponto, pontos por presente');
+assert(game.includes('engineStart') && game.includes('overtake') && game.includes('fanfare') &&
+  game.includes('startMusic'), 'áudio: música, motor, ultrapassagem, chegada');
+assert(game.includes('1000 / 30'), 'teto de 30 FPS');
+assert(!html.includes('eutahw') && !html.includes('cortes_ptx13'), 'handles fora da tela');
+assert(serverSrc.includes("setStatus('online', 'AO VIVO')"), 'status só AO VIVO, sem @');
+assert(serverSrc.includes('skipFetchRoomIdFromEulerRoute = true'), 'rota Euler roomId sempre desligada');
+assert(serverSrc.includes('SIGN_API_KEY'), 'chave gratuita Euler via variável');
+assert(serverSrc.includes('function noteLiveEvent') && serverSrc.includes('lastEventSecondsAgo'),
+  'AO VIVO só com evento real da sala');
+
+async function main() {
+  const port = 3217;
+  const child = spawn('node', ['server.js'], {
+    cwd: root,
+    env: { ...process.env, PORT: String(port), DISABLE_TIKTOK_CONNECT: '1' },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  try {
+    await new Promise((resolve, reject) => {
+      const to = setTimeout(() => reject(new Error('servidor não subiu')), 8000);
+      child.stdout.on('data', (d) => { if (String(d).includes('rodando')) { clearTimeout(to); resolve(); } });
+      child.on('exit', () => reject(new Error('servidor saiu')));
+    });
+    const health = await (await fetch('http://localhost:' + port + '/health')).json();
+    assert.strictEqual(health.ok, true);
+    assert.strictEqual(health.app, 'corrida-de-carros');
+    assert(!JSON.stringify(health).includes('eutahw'), '/health não vaza conta');
+    const page = await (await fetch('http://localhost:' + port + '/')).text();
+    assert(page.includes('Corrida de Carros'), 'página do jogo');
+    const demo = await (await fetch('http://localhost:' + port + '/api/demo', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gift: 'rose', from: 'Teste' })
+    })).json();
+    assert.strictEqual(demo.ok, true);
+    assert.strictEqual(demo.event.giftKey, 'rose');
+    console.log('smoke ok');
+  } finally {
+    child.kill('SIGTERM');
+  }
+}
+main().catch((e) => { console.error(e); process.exit(1); });
