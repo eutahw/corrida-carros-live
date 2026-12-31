@@ -38,6 +38,15 @@ duração da corrida, pódio, metros por ponto, ligar/desligar NPC, pontos
 de cada presente (salva no aparelho), presentes de teste, botão
 "5 pilotos" e pular fase.
 
+## Controle Bluetooth
+
+Estilo PlayStation, sem guia na tela: **quadrado rosa** abre/fecha o
+painel de teste; com o painel aberto, **D-pad/analógico** navega nos
+botões de presente (selecionado com contorno dourado), **X azul** manda
+o presente selecionado e **círculo vermelho** fecha o painel. Fora do
+painel, **X azul** larga (tela inicial) ou pula a fase, e **Start**
+abre o painel. Ao conectar, o controle só vibra pra confirmar.
+
 ## Áudio
 
 WebAudio, sem arquivo: musiquinha animada em loop, bip de largada,
