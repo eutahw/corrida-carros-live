@@ -32,6 +32,14 @@ assert(game.includes('cfg-collect') && game.includes('cfg-dist') && game.include
 assert(game.includes('engineStart') && game.includes('overtake') && game.includes('fanfare') &&
   game.includes('startMusic'), 'áudio: música, motor, ultrapassagem, chegada');
 assert(game.includes('1000 / 30'), 'teto de 30 FPS');
+assert(game.includes('pollGamepad') && game.includes("edge('square', pressed(2), toggleTestPanel)"),
+  'controle: quadrado rosa abre/fecha painel de teste');
+assert(game.includes('movePadSelection') && game.includes('pad-selected'),
+  'controle: D-pad/analógico navega nos presentes com destaque');
+assert(game.includes("edge('x', pressed(0)") && game.includes('padButtons()[padSel]'),
+  'controle: X azul manda presente selecionado / larga / pula fase');
+assert(game.includes("edge('circle', pressed(1)") && game.includes("edge('start', pressed(9)"),
+  'controle: círculo fecha painel, Start abre painel');
 assert(!html.includes('eutahw') && !html.includes('cortes_ptx13'), 'handles fora da tela');
 assert(serverSrc.includes("setStatus('online', 'AO VIVO')"), 'status só AO VIVO, sem @');
 assert(serverSrc.includes('skipFetchRoomIdFromEulerRoute = true'), 'rota Euler roomId sempre desligada');
