@@ -3,7 +3,10 @@
  * Top-down 3D cartoon desenhado em canvas (sombras, volume e brilho),
  * vertical 9:16 e horizontal. Loop automático:
  *   ARRECADAÇÃO (presentes viram pontos, até 5 pilotos)
- *   → CORRIDA (pontos viram distância) → PÓDIO → nova rodada.
+ *   → CORRIDA (pontos viram distância, líder dá pelo menos 1 volta)
+ *   → PÓDIO, em campeonato de 3 rodadas → rank final top 3 → recomeça.
+ * A foto do campeão da rodada fica grande no meio da tela durante a
+ * arrecadação seguinte, até a próxima corrida começar.
  * Quem manda presente fora da arrecadação ou além dos 5 pilotos guarda
  * os pontos pra próxima rodada (nada se perde). Pontos totais e
  * vitórias de cada pessoa ficam acumulados na sessão.
@@ -38,9 +41,10 @@ const NPC_NAMES = ['Turbo NPC', 'Relâmpago NPC', 'Foguete NPC'];
 
 // ------------------------------------------------------------- config
 const cfg = Object.assign({
-  collectSec: 60, raceSec: 20, podiumSec: 12, distPerPoint: 10, npc: true,
+  collectSec: 60, raceSec: 30, podiumSec: 12, distPerPoint: 10, npc: true,
   points: {}
 }, JSON.parse(localStorage.getItem('corrida-carros-cfg') || '{}'));
+if (cfg.raceSec < 25) cfg.raceSec = 30; // tempo que dê pra dar a volta na pista
 for (const k in GIFTS) if (cfg.points[k] != null) GIFTS[k].points = cfg.points[k];
 function saveCfg() {
   cfg.points = {}; for (const k in GIFTS) cfg.points[k] = GIFTS[k].points;
@@ -51,6 +55,10 @@ function saveCfg() {
 const state = {
   started: false, phase: 'collect', phaseT: cfg.collectSec, round: 1,
   entries: [],          // pilotos da rodada (máx 5 + NPC)
+  champRound: 1,        // rodada do campeonato (1 a 3)
+  champScores: new Map(), // id -> {player, champPoints, wins, dist, giftPoints}
+  champion: null,       // campeão vigente {player, round, dist, points}
+  lapScale: 1,          // escala visual p/ o líder completar pelo menos 1 volta
   waiting: new Map(),   // id -> {player, points, gifts, giftCount} p/ próxima
   people: new Map(),    // id -> {id,name,avatar,totalPoints,wins,races}
   confetti: [], bannerQueue: [], bannerUntil: 0, lastOrder: '', t: 0
@@ -128,14 +136,17 @@ function startCollect() {
     state.entries.push(e); state.waiting.delete(id);
   }
   assignLanes(); state.lastOrder = '';
-  setPhaseText('🎁 ARRECADAÇÃO — RODADA ' + state.round,
+  setPhaseText('🎁 ARRECADAÇÃO — RODADA ' + state.champRound + '/3',
     'Manda presente pra entrar! 🌹=1 · 🫶=5 · GG=10 pontos');
-  $('podium').classList.add('hidden'); updateBoard();
+  $('podium').classList.add('hidden');
+  showChampion(); // foto do campeão vigente no meio até a corrida começar
+  updateBoard();
 }
 function startRace() {
   // NPC completa a pista (demo) — e se ninguém entrou, 3 NPCs correm
   const humans = state.entries.length;
-  if (cfg.npc && humans < 6) {
+  // sem pessoas, NPCs correm mesmo (mesmo com o NPC/demo desligado)
+  if ((cfg.npc || humans === 0) && humans < 6) {
     const npcCount = humans === 0 ? 3 : 1;
     for (let i = 0; i < npcCount; i++) {
       const base = humans ? Math.max(3, Math.round(state.entries.reduce((a, e) => a + e.points, 0) / humans * (0.5 + Math.random() * 0.7))) : 5 + Math.round(Math.random() * 20);
@@ -145,18 +156,58 @@ function startRace() {
     }
   }
   assignLanes();
-  state.entries.forEach((e) => { e.target = e.points * cfg.distPerPoint; e.dist = 0; if (!e.npc) e.player.races++; });
+  state.entries.forEach((e) => { e.target = e.points * cfg.distPerPoint; e.dist = 0; e.visualDist = 0; if (!e.npc) e.player.races++; });
+  // tempo/velocidade pra dar volta: o líder completa pelo menos 1 volta
+  // inteira na pista (escala visual; os metros do placar seguem reais)
+  const maxTarget = Math.max(0, ...state.entries.map((e) => e.target));
+  state.lapScale = maxTarget > 0 ? Math.max(1, TRACK_METERS / maxTarget) : 1;
+  $('champion').classList.add('hidden'); // campeão sai quando a corrida começa
   state.phase = 'race'; state.phaseT = cfg.raceSec + 3; state.countdown = 3;
-  setPhaseText('🏎️ CORRIDA — RODADA ' + state.round, 'Pontos virando distância... quem vai mais longe?');
+  setPhaseText('🏎️ CORRIDA — RODADA ' + state.champRound + '/3', 'Pontos virando distância... dando a volta na pista!');
   updateBoard();
 }
+const CHAMP_POINTS = [10, 7, 5, 3, 2, 1]; // pontos de campeonato por posição
 function finishRace() {
   const ranked = rankedEntries();
   if (ranked[0] && !ranked[0].npc) ranked[0].player.wins++;
+  // campeão vigente: foto grande no meio na arrecadação seguinte
+  if (ranked[0]) state.champion = { player: ranked[0].player, round: state.champRound,
+    dist: ranked[0].dist, points: ranked[0].points };
+  // pontuação do campeonato de 3 rodadas
+  ranked.forEach((e, i) => {
+    let c = state.champScores.get(e.player.id);
+    if (!c) { c = { player: e.player, champPoints: 0, wins: 0, dist: 0, giftPoints: 0 };
+      state.champScores.set(e.player.id, c); }
+    c.player = e.player;
+    c.champPoints += CHAMP_POINTS[i] || 1;
+    if (i === 0) c.wins++;
+    c.dist += e.dist; c.giftPoints += e.points;
+  });
   state.phase = 'podium'; state.phaseT = cfg.podiumSec;
-  setPhaseText('🏆 FIM DA RODADA ' + state.round, ranked[0] ? 'Vencedor: ' + ranked[0].player.name + '!' : '');
+  setPhaseText('🏆 FIM DA RODADA ' + state.champRound + '/3',
+    ranked[0] ? 'Vencedor: ' + ranked[0].player.name + '!' : '');
   showPodium(ranked); sfx.fanfare(); burstConfetti();
-  state.round++;
+}
+function champRanking() {
+  return [...state.champScores.values()].sort((a, b) =>
+    b.champPoints - a.champPoints || b.wins - a.wins || b.dist - a.dist || b.giftPoints - a.giftPoints);
+}
+function startFinal() {
+  // rank final do campeonato: 3 melhores com foto e nome
+  state.phase = 'final'; state.phaseT = Math.max(15, cfg.podiumSec + 4);
+  const top3 = champRanking().slice(0, 3);
+  setPhaseText('👑 RANK FINAL DO CAMPEONATO',
+    top3[0] ? 'Campeão: ' + top3[0].player.name + '!' : '');
+  showFinal(top3); sfx.fanfare(); burstConfetti();
+}
+function showChampion() {
+  const el = $('champion'), c = state.champion;
+  if (!c) { el.classList.add('hidden'); return; }
+  el.innerHTML = '<div class="crown">👑</div>' + avatarHTML(c.player, false) +
+    '<div class="cname">' + escapeHTML(c.player.name) + '</div>' +
+    '<div class="cmeta">🏆 Campeão da rodada ' + c.round + '/3 · ' + Math.round(c.dist) + ' m</div>' +
+    '<div class="ccall">Quem desafia? Manda presente pra entrar! 🚗</div>';
+  el.classList.remove('hidden');
 }
 function rankedEntries() {
   return [...state.entries].sort((a, b) =>
@@ -164,7 +215,7 @@ function rankedEntries() {
 }
 function setPhaseText(title, sub) {
   $('phase-title').textContent = title; $('phase-sub').textContent = sub;
-  $('round-badge').textContent = 'Rodada ' + state.round;
+  $('round-badge').textContent = '🏆 Campeonato · Rodada ' + state.champRound + '/3';
 }
 function tickPhase(dt) {
   if (!state.started) return;
@@ -179,7 +230,12 @@ function tickPhase(dt) {
   if (state.phaseT <= 0) {
     if (state.phase === 'collect') startRace();
     else if (state.phase === 'race') finishRace();
-    else startCollect();
+    else if (state.phase === 'podium' && state.champRound >= 3) startFinal();
+    else if (state.phase === 'final') {
+      // novo campeonato: zera a pontuação das 3 rodadas e recomeça
+      state.champScores.clear(); state.champRound = 1; state.round++;
+      startCollect();
+    } else { state.champRound++; state.round++; startCollect(); }
   }
   // distância durante a corrida: easing + balanço, final exato no alvo
   if (state.phase === 'race' && state.countdown <= 0) {
@@ -189,6 +245,7 @@ function tickPhase(dt) {
       const wob = Math.sin(state.t * 1.7 + e.wobble) * 0.035 * p * (1 - p) * 4;
       e.dist = Math.max(0, e.target * Math.min(1, ease + wob * 0.25));
       if (p >= 1) e.dist = e.target;
+      e.visualDist = e.dist * state.lapScale; // líder fecha pelo menos 1 volta
     }
     const order = rankedEntries().map((e) => e.player.id).join(',');
     if (state.lastOrder && order !== state.lastOrder && p > 0.05 && p < 0.98) sfx.overtake();
@@ -424,7 +481,7 @@ function drawCars() {
       frac = 0.995 - Math.floor(grid / 2) * 0.012; // grade de largada
       e._laneDraw = (grid % 2 === 0 ? -0.55 : 0.55);
     } else {
-      frac = e.dist / TRACK_METERS;
+      frac = (e.visualDist || e.dist) / TRACK_METERS;
       e._laneDraw = e.lane;
     }
     drawCar(e, pointAt(frac, e._laneDraw), state.phase === 'race' && state.countdown <= 0);
@@ -497,12 +554,31 @@ function updateBoard() {
 }
 function showPodium(ranked) {
   const w = ranked[0];
-  $('podium-title').textContent = '🏆 Vencedor da rodada ' + state.round + '!';
+  $('podium-title').textContent = '🏆 Vencedor da rodada ' + state.champRound + '/3!';
+  $('podium-next').textContent = state.champRound >= 3
+    ? '👑 Rank final do campeonato já já...'
+    : 'Rodada ' + (state.champRound + 1) + '/3 do campeonato já já...';
   $('podium-winner').innerHTML = w
     ? avatarHTML(w.player, false) + '<div class="wname">' + escapeHTML(w.player.name) + '</div>' +
       '<div class="wmeta">' + Math.round(w.dist) + ' m · ' + w.points + ' pontos · ' + w.giftCount + ' presente(s)</div>'
     : '<div class="wname">Sem pilotos</div>';
   $('podium-list').innerHTML = ranked.map(rowHTML).join('');
+  $('podium').classList.remove('hidden');
+}
+function showFinal(top3) {
+  const champ = top3[0];
+  $('podium-title').textContent = '👑 Rank final do campeonato!';
+  $('podium-winner').innerHTML = champ
+    ? avatarHTML(champ.player, false) + '<div class="wname">👑 ' + escapeHTML(champ.player.name) + '</div>' +
+      '<div class="wmeta">Campeão das 3 rodadas · ' + champ.champPoints + ' pontos · 🏆×' + champ.wins + '</div>'
+    : '<div class="wname">Sem pilotos</div>';
+  $('podium-list').innerHTML = top3.map((c, i) =>
+    '<div class="row final-row' + (i === 0 ? ' leader' : '') + '"><div class="pos">' +
+    ['🥇', '🥈', '🥉'][i] + '</div>' + avatarHTML(c.player, false) +
+    '<div class="who"><div class="name">' + escapeHTML(c.player.name) + '</div>' +
+    '<div class="meta">🏆×' + c.wins + ' vitória(s) · ' + Math.round(c.dist) + ' m no total</div></div>' +
+    '<div class="pts"><b>' + c.champPoints + ' pts</b><span>campeonato</span></div></div>').join('');
+  $('podium-next').textContent = 'Novo campeonato de 3 rodadas já já... 🏁';
   $('podium').classList.remove('hidden');
 }
 function queueBanner(player, html) {
@@ -662,7 +738,7 @@ function fillConfig() {
 }
 $('cfg-save').onclick = () => {
   cfg.collectSec = Math.max(10, +$('cfg-collect').value || 60);
-  cfg.raceSec = Math.max(5, +$('cfg-race').value || 20);
+  cfg.raceSec = Math.max(15, +$('cfg-race').value || 30);
   cfg.podiumSec = Math.max(3, +$('cfg-podium').value || 12);
   cfg.distPerPoint = Math.max(1, +$('cfg-dist').value || 10);
   cfg.npc = $('cfg-npc').checked;
@@ -751,11 +827,12 @@ function frame(now) {
   const remain = state.phase === 'race' && state.countdown > 0 ? state.countdown : state.phaseT;
   const mm = Math.floor(Math.max(0, remain) / 60), ss = Math.floor(Math.max(0, remain) % 60);
   $('count').textContent = mm + ':' + String(ss).padStart(2, '0');
-  $('count').classList.toggle('urgent', remain <= 5.5 && state.phase !== 'podium');
+  $('count').classList.toggle('urgent', remain <= 5.5 && state.phase !== 'podium' && state.phase !== 'final');
   $('count-label').textContent = state.phase === 'collect' ? 'ARRECADAÇÃO'
-    : state.phase === 'race' ? (state.countdown > 0 ? 'LARGADA' : 'CORRIDA') : 'PÓDIO';
+    : state.phase === 'race' ? (state.countdown > 0 ? 'LARGADA' : 'CORRIDA')
+    : state.phase === 'final' ? 'RANK FINAL' : 'PÓDIO';
   boardT += dt;
-  if (boardT > 0.25) { boardT = 0; if (state.phase !== 'podium') updateBoard(); }
+  if (boardT > 0.25) { boardT = 0; if (state.phase !== 'podium' && state.phase !== 'final') updateBoard(); }
 }
 startCollect(); state.started = false; // pista viva atrás da tela inicial
 requestAnimationFrame(frame);

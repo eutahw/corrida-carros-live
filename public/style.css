@@ -22,6 +22,14 @@ html,body{width:100%;height:100%;overflow:hidden;background:#2e7d32;font-family:
 
 #banner{position:absolute;left:50%;top:24%;transform:translateX(-50%);z-index:6;background:rgba(13,27,62,.88);border:2px solid #ffd54f;border-radius:18px;padding:12px 18px;display:flex;align-items:center;gap:12px;font-weight:800;font-size:clamp(15px,4vw,21px);box-shadow:0 8px 24px rgba(0,0,0,.4);max-width:92vw;text-align:left;animation:pop .25s ease-out}
 @keyframes pop{from{transform:translateX(-50%) scale(.8);opacity:0}to{transform:translateX(-50%) scale(1);opacity:1}}
+/* campeão vigente: foto grande no meio durante a arrecadação seguinte */
+#champion{position:absolute;left:50%;top:37%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;background:rgba(13,27,62,.78);border:3px solid #ffd54f;border-radius:24px;padding:14px 22px 12px;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;box-shadow:0 12px 34px rgba(0,0,0,.45);backdrop-filter:blur(5px);animation:champFloat 2.2s ease-in-out infinite alternate;max-width:82vw}
+@keyframes champFloat{from{transform:translate(-50%,-52%)}to{transform:translate(-50%,-48%)}}
+#champion .crown{font-size:30px;line-height:1;filter:drop-shadow(0 3px 3px rgba(0,0,0,.4))}
+#champion .avatar{width:118px;height:118px;font-size:54px;border-width:5px;box-shadow:0 0 0 4px rgba(255,213,79,.35),0 8px 20px rgba(0,0,0,.45)}
+#champion .cname{font-size:clamp(22px,6vw,32px);font-weight:900;color:#ffd54f;text-shadow:0 2px 0 #b28704;max-width:70vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#champion .cmeta{font-size:14px;font-weight:800;color:#fff}
+#champion .ccall{font-size:13px;font-weight:700;color:#b3e5fc}
 .avatar{width:52px;height:52px;border-radius:50%;border:3px solid #ffd54f;object-fit:cover;flex:none;background:#1565c0;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:900;color:#fff}
 .avatar.small{width:38px;height:38px;font-size:17px;border-width:2px}
 
@@ -63,6 +71,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#2e7d32;font-family:
 #podium-winner .wname{font-size:28px;font-weight:900}
 #podium-winner .wmeta{font-weight:700;color:#ffe082}
 #podium-list .row{text-align:left}
+#podium-list .row.final-row{padding:8px}
+#podium-list .row.final-row .avatar{width:58px;height:58px;font-size:26px}
+#podium-list .row.final-row .name{font-size:20px}
 
 /* painel escondido */
 #hold-zone{position:absolute;top:0;left:0;width:70px;height:70px;z-index:20}
@@ -79,6 +90,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#2e7d32;font-family:
 #test-name{flex:1;min-width:0;padding:10px;border-radius:11px;border:1px solid #4fc3f7;font-weight:700}
 
 @media (orientation:landscape){
+  #champion{left:28%;top:46%}
+  #champion .avatar{width:92px;height:92px;font-size:42px}
   #board{left:auto;width:min(400px,42vw)}
   #hud{right:auto;width:min(560px,56vw)}
   .card{padding:14px 20px}
