@@ -7,20 +7,32 @@ rodando sem aparecer nem falar, até de madrugada.
 
 ## Como funciona
 
+O jogo roda em **campeonato de 3 rodadas**:
+
 1. **Arrecadação** (padrão 60s, contagem regressiva na tela): quem manda
    presente entra na corrida — até **5 pilotos** (+1 carro NPC/demo
    opcional = 6 carros). Foto e nome do TikTok aparecem acima do carro,
-   cada piloto com sua cor.
-2. **Corrida** (padrão 20s + largada 3-2-1): pontos viram **distância**
-   (padrão 10 m por ponto; 1 volta = 500 m). Mais pontos = mais longe.
-   Placar ao vivo com posição, foto, presentes, pontos e metros.
-3. **Pódio** (padrão 12s): vencedor destacado com confete e resultado
-   completo. Depois começa nova arrecadação sozinho.
+   cada piloto com sua cor. A **foto de quem ganhou a rodada anterior
+   fica grande no meio da tela** (campeão vigente, com coroa e nome)
+   durante toda a arrecadação, até a próxima corrida começar.
+2. **Corrida** (padrão 30s + largada 3-2-1): pontos viram **distância**
+   (padrão 10 m por ponto; 1 volta = 500 m). Mais pontos = mais longe, e
+   o líder **completa pelo menos 1 volta inteira** na pista (escala
+   visual; os metros do placar seguem os reais). Placar ao vivo com
+   posição, foto, presentes, pontos e metros.
+3. **Pódio da rodada** (padrão 12s): vencedor destacado com confete e
+   resultado completo. Cada posição rende pontos de campeonato
+   (10/7/5/3/2/1).
+4. Depois da **3ª rodada**, **rank final do campeonato**: os **3
+   melhores com foto e nome** (campeão em destaque), por pontos de
+   campeonato, vitórias e distância total. Aí um novo campeonato de
+   3 rodadas recomeça sozinho.
 
 **Nada se perde:** presente de quem ficou fora dos 5, ou mandado durante
 a corrida/pódio, guarda os pontos pra próxima rodada (aparece como ⏳ no
 placar). Pontos totais e vitórias de cada pessoa acumulam na sessão.
-Se ninguém entrar, 3 carros NPC correm pra tela nunca ficar parada.
+Se não tiver pessoas, **3 carros NPC correm mesmo** (inclusive com o
+NPC/demo desligado no painel), pra tela nunca ficar parada.
 
 ## Pontos por presente (configurável)
 
