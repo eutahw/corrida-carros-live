@@ -40,6 +40,23 @@ assert(game.includes("edge('x', pressed(0)") && game.includes('padButtons()[padS
   'controle: X azul manda presente selecionado / larga / pula fase');
 assert(game.includes("edge('circle', pressed(1)") && game.includes("edge('start', pressed(9)"),
   'controle: círculo fecha painel, Start abre painel');
+assert(game.includes('showChampion') && game.includes('state.champion') &&
+  html.includes('id="champion"'), 'foto do campeão vigente grande no meio da tela');
+assert(game.includes("showChampion(); // foto do campeão vigente") &&
+  game.includes("$('champion').classList.add('hidden'); // campeão sai"),
+  'campeão permanece na arrecadação seguinte e sai quando a corrida começa');
+assert(game.includes('cfg.npc || humans === 0') && game.includes('humans === 0 ? 3 : 1'),
+  'sem pessoas, 3 NPCs correm mesmo');
+assert(game.includes('raceSec: 30') && game.includes('state.lapScale') &&
+  game.includes('TRACK_METERS / maxTarget') && game.includes('e.visualDist'),
+  'corrida com tempo/velocidade pra líder dar pelo menos 1 volta');
+assert(game.includes('champRound') && game.includes('CHAMP_POINTS') &&
+  game.includes('state.champRound >= 3') && game.includes('startFinal'),
+  'campeonato de 3 rodadas');
+assert(game.includes('champRanking().slice(0, 3)') && game.includes('showFinal') &&
+  game.includes('Rank final do campeonato'), 'rank final dos 3 melhores com foto e nome');
+assert(game.includes('state.champScores.clear()') && game.includes('state.champRound = 1'),
+  'depois do rank final, novo campeonato recomeça');
 assert(!html.includes('eutahw') && !html.includes('cortes_ptx13'), 'handles fora da tela');
 assert(serverSrc.includes("setStatus('online', 'AO VIVO')"), 'status só AO VIVO, sem @');
 assert(serverSrc.includes('skipFetchRoomIdFromEulerRoute = true'), 'rota Euler roomId sempre desligada');
